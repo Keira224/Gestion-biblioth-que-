@@ -31,6 +31,19 @@ export default function BibliothecaireOuvragesPage() {
   const [open, setOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const getErrorMessage = (err: any, fallback: string) => {
+    const data = err?.response?.data;
+    if (!data) return fallback;
+    if (typeof data.detail === "string") return data.detail;
+    if (typeof data === "string") return data;
+    if (typeof data === "object") {
+      const [firstKey] = Object.keys(data);
+      const value = firstKey ? data[firstKey] : null;
+      if (Array.isArray(value) && value.length > 0) return String(value[0]);
+      if (typeof value === "string") return value;
+    }
+    return fallback;
+  };
   const [form, setForm] = useState({
     isbn: "",
     titre: "",
@@ -121,7 +134,7 @@ export default function BibliothecaireOuvragesPage() {
       setImageFile(null);
       await fetchOuvrages(pagination.page);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || "Création impossible.");
+      setError(getErrorMessage(err, "Création impossible."));
     }
   };
 
@@ -165,7 +178,7 @@ export default function BibliothecaireOuvragesPage() {
       setEditOpen(false);
       await fetchOuvrages(pagination.page);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || "Modification impossible.");
+      setError(getErrorMessage(err, "Modification impossible."));
     }
   };
 
@@ -176,7 +189,7 @@ export default function BibliothecaireOuvragesPage() {
       await api.delete(`/api/catalogue/ouvrages/${ouvrageId}/`);
       await fetchOuvrages(pagination.page);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || "Suppression impossible.");
+      setError(getErrorMessage(err, "Suppression impossible."));
     }
   };
 
