@@ -1,4 +1,5 @@
 # Role de ce fichier: endpoints DRF pour emprunts, penalites, stats, activities.
+from django.contrib.auth import get_user_model
 from django.db.models import Count, F, Q
 from django.utils import timezone
 from rest_framework import status
@@ -11,8 +12,8 @@ from core.models import Activity, ActivityType, log_activity
 from core.serializers import ActivitySerializer
 from core.views import apply_ordering, paginate_queryset
 from exemplaires.models import Exemplaire
-from ouvrages.models import Ouvrage
-from users.models import UserRole
+from ouvrages.models import Ouvrage, TypeRessource
+from users.models import UserProfile, UserRole
 from users.views import IsAdminOrBibliothecaire, IsLecteur, get_user_role
 
 from .models import Emprunt, Penalite, Reservation, StatutEmprunt, StatutReservation
@@ -92,6 +93,43 @@ def retards_frequents(limit: int = 10):
         .annotate(total=Count("id"))
         .order_by("-total")[:limit]
     )
+
+
+def utilisateurs_par_role():
+    # Compte les utilisateurs par role (inclut superuser en admin).
+    User = get_user_model()
+    admin_superusers = User.objects.filter(is_superuser=True).count()
+    admin_profiles = UserProfile.objects.filter(role=UserRole.ADMIN, user__is_superuser=False).count()
+    return [
+        {"role": UserRole.ADMIN, "total": admin_superusers + admin_profiles},
+        {"role": UserRole.BIBLIOTHECAIRE, "total": UserProfile.objects.filter(role=UserRole.BIBLIOTHECAIRE).count()},
+        {"role": UserRole.LECTEUR, "total": UserProfile.objects.filter(role=UserRole.LECTEUR).count()},
+    ]
+
+
+def ouvrages_par_type():
+    # Compte les ouvrages par type de ressource.
+    data = Ouvrage.objects.values("type_ressource").annotate(total=Count("id"))
+    mapping = {item["type_ressource"]: item["total"] for item in data}
+    return [
+        {"type": TypeRessource.LIVRE, "total": mapping.get(TypeRessource.LIVRE, 0)},
+        {"type": TypeRessource.DVD, "total": mapping.get(TypeRessource.DVD, 0)},
+        {"type": TypeRessource.RESSOURCE_NUMERIQUE, "total": mapping.get(TypeRessource.RESSOURCE_NUMERIQUE, 0)},
+    ]
+
+
+def reservations_par_statut():
+    # Compte les reservations par statut.
+    data = Reservation.objects.values("statut").annotate(total=Count("id"))
+    mapping = {item["statut"]: item["total"] for item in data}
+    return [
+        {"statut": StatutReservation.EN_ATTENTE, "total": mapping.get(StatutReservation.EN_ATTENTE, 0)},
+        {"statut": StatutReservation.VALIDEE, "total": mapping.get(StatutReservation.VALIDEE, 0)},
+        {"statut": StatutReservation.REFUSEE, "total": mapping.get(StatutReservation.REFUSEE, 0)},
+        {"statut": StatutReservation.ANNULEE, "total": mapping.get(StatutReservation.ANNULEE, 0)},
+        {"statut": StatutReservation.EXPIREE, "total": mapping.get(StatutReservation.EXPIREE, 0)},
+        {"statut": StatutReservation.REMISE, "total": mapping.get(StatutReservation.REMISE, 0)},
+    ]
 
 
 def resume_dashboard(user=None):
@@ -439,6 +477,9 @@ def stats_dashboard(request):
             "ouvrages_plus_empruntes": [],
             "taux_rotation_ouvrages": [],
             "retards_frequents": [],
+            "utilisateurs_par_role": [],
+            "ouvrages_par_type": [],
+            "reservations_par_statut": [],
         })
 
     return Response({
@@ -447,6 +488,9 @@ def stats_dashboard(request):
         "ouvrages_plus_empruntes": list(ouvrages_les_plus_empruntes(limit=10)),
         "taux_rotation_ouvrages": taux_rotation_ouvrages(limit=10),
         "retards_frequents": list(retards_frequents(limit=10)),
+        "utilisateurs_par_role": utilisateurs_par_role(),
+        "ouvrages_par_type": ouvrages_par_type(),
+        "reservations_par_statut": reservations_par_statut(),
     })
 
 
