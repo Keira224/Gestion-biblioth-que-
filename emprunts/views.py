@@ -1,4 +1,5 @@
 # Role de ce fichier: endpoints DRF pour emprunts, penalites, stats, activities.
+from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.db.models import Count, F, Q
 from django.utils import timezone
@@ -597,25 +598,19 @@ def reservations(request):
         date_retour_prevue__gte=date_debut,
     ).count()
 
-    if reservations_overlap + emprunts_overlap >= exemplaires_total:
-        tarif = get_tarif_reservation_par_jour()
-        jours = (date_fin - date_debut).days
-        montant = Decimal(jours) * Decimal(tarif)
-        reservation = Reservation.objects.create(
-            adherent=adherent,
-            ouvrage=ouvrage,
-            date_debut=date_debut,
-            date_fin=date_fin,
-            montant_estime=montant,
-            statut=StatutReservation.EN_ATTENTE,
-        )
-        return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
-
-    disponibles = exemplaires_total - (reservations_overlap + emprunts_overlap)
-    return Response(
-        {"detail": f"Ouvrage disponible ({disponibles} exemplaire(s) libre(s)). Reservation non necessaire."},
-        status=status.HTTP_400_BAD_REQUEST,
+    # Créer la réservation (même s'il y a des exemplaires disponibles)
+    tarif = get_tarif_reservation_par_jour()
+    jours = (date_fin - date_debut).days
+    montant = Decimal(jours) * Decimal(tarif)
+    reservation = Reservation.objects.create(
+        adherent=adherent,
+        ouvrage=ouvrage,
+        date_debut=date_debut,
+        date_fin=date_fin,
+        montant_estime=montant,
+        statut=StatutReservation.EN_ATTENTE,
     )
+    return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])
