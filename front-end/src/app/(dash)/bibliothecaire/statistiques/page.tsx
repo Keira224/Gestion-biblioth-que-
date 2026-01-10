@@ -5,11 +5,22 @@ import { api } from "../../../../lib/api";
 import { RoleGuard } from "../../../../components/RoleGuard";
 import { BarList } from "../../../../components/BarList";
 import { StatCard } from "../../../../components/StatCard";
+import { DonutChart } from "../../../../components/DonutChart";
 
 export default function BibliothecaireStatistiquesPage() {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const roleStats = stats?.utilisateurs_par_role || [];
+  const ouvragesStats = stats?.ouvrages_par_type || [];
+  const reservationStats = stats?.reservations_par_statut || [];
+
+  const getRoleCount = (role: string) =>
+    Number(roleStats.find((item: any) => item.role === role)?.total ?? 0);
+  const getOuvrageCount = (type: string) =>
+    Number(ouvragesStats.find((item: any) => item.type === type)?.total ?? 0);
+  const getReservationCount = (statut: string) =>
+    Number(reservationStats.find((item: any) => item.statut === statut)?.total ?? 0);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -51,6 +62,87 @@ export default function BibliothecaireStatistiquesPage() {
             title="Penalites impayees"
             value={stats?.resume?.nb_penalites_impayees ?? (loading ? "..." : 0)}
             subtitle="A regler"
+          />
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <DonutChart
+            title="Utilisateurs par rôle"
+            subtitle="Administrateur, bibliothécaire, lecteur"
+            items={[
+              {
+                label: "Administrateurs",
+                value: getRoleCount("ADMIN"),
+                color: "#2563EB",
+              },
+              {
+                label: "Bibliothécaires",
+                value: getRoleCount("BIBLIOTHECAIRE"),
+                color: "#22C55E",
+              },
+              {
+                label: "Lecteurs",
+                value: getRoleCount("LECTEUR"),
+                color: "#F97316",
+              },
+            ]}
+          />
+          <DonutChart
+            title="Ouvrages par type"
+            subtitle="Répartition du catalogue"
+            items={[
+              {
+                label: "Livres",
+                value: getOuvrageCount("LIVRE"),
+                color: "#0EA5E9",
+              },
+              {
+                label: "DVD",
+                value: getOuvrageCount("DVD"),
+                color: "#A855F7",
+              },
+              {
+                label: "Ressources numériques",
+                value: getOuvrageCount("RESSOURCE_NUMERIQUE"),
+                color: "#14B8A6",
+              },
+            ]}
+          />
+          <DonutChart
+            title="Réservations par statut"
+            subtitle="Suivi des validations"
+            items={[
+              {
+                label: "En attente",
+                value: getReservationCount("EN_ATTENTE"),
+                color: "#F97316",
+              },
+              {
+                label: "Validées",
+                value: getReservationCount("VALIDEE"),
+                color: "#22C55E",
+              },
+              {
+                label: "Refusées",
+                value: getReservationCount("REFUSEE"),
+                color: "#EF4444",
+              },
+              {
+                label: "Annulées",
+                value: getReservationCount("ANNULEE"),
+                color: "#94A3B8",
+              },
+              {
+                label: "Expirées",
+                value: getReservationCount("EXPIREE"),
+                color: "#64748B",
+              },
+              {
+                label: "Remises",
+                value: getReservationCount("REMISE"),
+                color: "#0EA5E9",
+              },
+            ]}
           />
         </div>
 

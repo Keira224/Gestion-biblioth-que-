@@ -3,6 +3,7 @@ from typing import Optional
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import Q
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -293,16 +294,24 @@ def admin_user_delete(request, user_id: int):
     if user == request.user:
         return Response({"detail": "Suppression du compte courant interdite."}, status=status.HTTP_400_BAD_REQUEST)
 
-    adherent = getattr(user, "adherent", None)
-    if adherent:
-        # Supprime les reservations, emprunts, demandes associes avant suppression.
-        Reservation.objects.filter(adherent=adherent).delete()
-        Emprunt.objects.filter(adherent=adherent).delete()
-        DemandeLivre.objects.filter(adherent=adherent).delete()
+    try:
+        with transaction.atomic():
+            adherent = getattr(user, "adherent", None)
+            if adherent:
+                # Supprime les reservations, emprunts, demandes associes avant suppression.
+                Reservation.objects.filter(adherent=adherent).delete()
+                Emprunt.objects.filter(adherent=adherent).delete()
+                DemandeLivre.objects.filter(adherent=adherent).delete()
 
-    Paiement.objects.filter(user=user).delete()
-    Message.objects.filter(sender=user).delete()
-    Message.objects.filter(recipient=user).delete()
+            Paiement.objects.filter(user=user).delete()
+            Message.objects.filter(sender=user).delete()
+            Message.objects.filter(recipient=user).delete()
 
-    user.delete()
+            user.delete()
+    except ProtectedError:
+        return Response(
+            {"detail": "Impossible de supprimer l'utilisateur (dependances existantes)."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     return Response(status=status.HTTP_204_NO_CONTENT)
